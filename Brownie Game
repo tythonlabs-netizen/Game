@@ -1,0 +1,1036 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no" />
+<title>Panzer II Chase — Brownie Run</title>
+<style>
+  :root {
+    --steel: #23262b;
+    --plate: #2e3239;
+    --maroon: #6e1d27;
+    --maroon-hi: #8f2633;
+    --amber: #e6a229;
+    --ink: #f2efe9;
+    --muted: #b7b2a8;
+    --line: #141619;
+  }
+  * { box-sizing: border-box; user-select: none; -webkit-user-select: none; }
+  html, body {
+    margin: 0; height: 100%; overflow: hidden; background: #181a1e;
+    color: var(--ink); font-family: "Trebuchet MS", Impact, sans-serif;
+  }
+  canvas { display: block; width: 100vw; height: 100vh; touch-action: none; }
+  .hazard {
+    height: 8px;
+    background: repeating-linear-gradient(-45deg, var(--amber) 0 10px, #191b1f 10px 20px);
+    border-top: 2px solid var(--line);
+    border-bottom: 2px solid var(--line);
+  }
+  .overlay {
+    position: fixed; inset: 0; display: flex; align-items: center; justify-content: center;
+    padding: 12px; background: rgba(15, 17, 20, 0.72); z-index: 20;
+  }
+  .hidden { display: none !important; }
+  .panel {
+    width: min(560px, 100%); max-height: 92vh; overflow-y: auto;
+    background: var(--steel); border: 3px solid var(--line);
+    box-shadow: 0 8px 0 var(--line), inset 0 0 0 2px #454b54;
+    clip-path: polygon(12px 0, calc(100% - 12px) 0, 100% 12px, 100% calc(100% - 12px), calc(100% - 12px) 100%, 12px 100%, 0 calc(100% - 12px), 0 12px);
+  }
+  .hdr {
+    background: var(--maroon); padding: 12px 16px; border-bottom: 3px solid var(--line);
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  }
+  .hdr h1 {
+    margin: 0; font-size: 22px; letter-spacing: 1px; text-transform: uppercase;
+    text-shadow: 2px 2px 0 var(--line);
+  }
+  .tabs { display: flex; flex-wrap: wrap; gap: 6px; padding: 10px 12px 0; }
+  .btn {
+    background: var(--plate); color: var(--ink); border: 2px solid var(--line);
+    box-shadow: 0 3px 0 var(--line); padding: 8px 12px; font-weight: 800;
+    text-transform: uppercase; letter-spacing: 0.5px; cursor: pointer; font-size: 12px;
+  }
+  .btn:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--line); }
+  .btn.active, .btn.primary { background: var(--maroon-hi); border-color: var(--line); }
+  .btn.amber { background: var(--amber); color: #16181c; }
+  .body { padding: 12px; display: grid; gap: 10px; }
+  .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .card {
+    background: #1f2227; border: 2px solid var(--line); padding: 10px;
+    box-shadow: inset 0 0 0 1px #3a4049; font-size: 13px;
+  }
+  input, select {
+    background: #14161a; color: var(--ink); border: 2px solid #484f59;
+    padding: 7px 9px; font-size: 13px; width: 100%;
+  }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .badge {
+    display: inline-block; padding: 2px 7px; background: #14161a;
+    border: 1px solid var(--amber); color: var(--amber); font-size: 11px; font-weight: 700;
+  }
+  .warn-banner {
+    background: #5b2316; border: 2px solid var(--amber); padding: 8px; font-size: 12px;
+  }
+  #hud {
+    position: fixed; inset: 0; pointer-events: none; z-index: 10;
+    padding: 10px; display: flex; flex-direction: column; justify-content: space-between;
+  }
+  .hud-top { display: flex; justify-content: space-between; gap: 8px; align-items: flex-start; }
+  .hud-box {
+    background: rgba(24, 27, 32, 0.88); border: 2px solid var(--line);
+    box-shadow: 0 3px 0 var(--line); padding: 6px 10px; font-size: 12px; font-weight: 700;
+  }
+  .bar { width: 130px; height: 9px; background: #121417; border: 1px solid #49505a; margin-top: 3px; }
+  .bar > i { display: block; height: 100%; background: var(--maroon-hi); }
+  .bar.fuel > i { background: var(--amber); }
+  .inv {
+    display: flex; gap: 6px; justify-content: center; flex-wrap: wrap; pointer-events: auto;
+  }
+  #touchUI {
+    position: fixed; inset: 0; pointer-events: none; z-index: 15;
+  }
+  #joyBase {
+    position: fixed; left: 20px; bottom: 56px; width: 112px; height: 112px;
+    border-radius: 50%; background: rgba(24, 27, 32, 0.55);
+    border: 3px solid var(--amber); pointer-events: auto; touch-action: none;
+  }
+  #joyKnob {
+    position: absolute; left: 34px; top: 34px; width: 44px; height: 44px;
+    border-radius: 50%; background: var(--maroon-hi); border: 2px solid var(--ink);
+  }
+  .touch-btns {
+    position: fixed; right: 18px; bottom: 58px; display: grid; gap: 8px; pointer-events: auto;
+  }
+  .cutscene {
+    position: fixed; left: 50%; bottom: 26px; transform: translateX(-50%);
+    width: min(520px, 94vw); background: #f2ead8; color: #191a1d;
+    border: 4px solid var(--line); box-shadow: 0 6px 0 var(--line);
+    padding: 12px 14px; z-index: 25;
+  }
+  .muted { color: var(--muted); font-size: 12px; }
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+
+<div id="hud" class="hidden">
+  <div class="hud-top">
+    <div class="hud-box">
+      <div id="hudRole">RUNNER</div>
+      <div id="hudStats">PTS 0 | COINS 0</div>
+      <div id="hudMode">RUN AWAY</div>
+    </div>
+    <div class="hud-box">
+      <div id="hudTank">PANZER II ARMOR</div>
+      <div class="bar"><i id="tankHpBar" style="width:100%"></i></div>
+      <div id="hudFuelWrap" class="hidden">
+        CAR FUEL
+        <div class="bar fuel"><i id="carFuelBar" style="width:100%"></i></div>
+      </div>
+    </div>
+  </div>
+  <div class="inv" id="invBar"></div>
+</div>
+
+<div id="touchUI" class="hidden">
+  <div id="joyBase"><div id="joyKnob"></div></div>
+  <div class="touch-btns">
+    <button class="btn amber" id="tShoot">FIRE</button>
+    <button class="btn" id="tDash">DASH</button>
+    <button class="btn primary hidden" id="tExitCar">EXIT CAR</button>
+  </div>
+</div>
+
+<div id="cutsceneBox" class="cutscene hidden">
+  <strong id="cutSpeaker"></strong>
+  <div id="cutLine" style="margin:6px 0 10px;font-size:16px;font-weight:800;"></div>
+  <button class="btn primary" id="cutNext">NEXT</button>
+</div>
+
+<div id="menu" class="overlay">
+  <div class="panel">
+    <div class="hdr">
+      <h1>Panzer II Chase</h1>
+      <span class="badge" id="acctBadge">GUEST</span>
+    </div>
+    <div class="hazard"></div>
+    <div class="tabs" id="menuTabs">
+      <button class="btn active" data-tab="play">Play</button>
+      <button class="btn" data-tab="party">Party</button>
+      <button class="btn" data-tab="shop">Shop</button>
+      <button class="btn" data-tab="custom">Customize</button>
+      <button class="btn" data-tab="account">Account</button>
+      <button class="btn" data-tab="board">Leaderboard</button>
+      <button class="btn hidden" id="adminTabBtn" data-tab="admin">Admin</button>
+    </div>
+    <div class="body" id="tabContent"></div>
+  </div>
+</div>
+
+<script>
+(() => {
+  const STORE_KEY = "panzer_chase_lite_v1";
+  const CHUNK_SIZE = 512;
+  const BIOMES = [
+    { id: "city", label: "City", ground: "#4f5359", road: "#2f3237", cluster: 12 },
+    { id: "town", label: "Town", ground: "#667456", road: "#3b3e42", cluster: 8 },
+    { id: "country", label: "Country", ground: "#6e8749", road: "#7a664c", cluster: 8 },
+    { id: "farm", label: "Farming", ground: "#9a8a4b", road: "#7a6445", cluster: 9 },
+    { id: "cold", label: "Tundra", ground: "#cfd8df", road: "#5a636b", cluster: 11 },
+    { id: "warm", label: "Desert", ground: "#cfa86e", road: "#7c6548", cluster: 11 },
+    { id: "ocean", label: "Ocean", ground: "#235c8a", road: "#6d5b44", cluster: 6 }
+  ];
+  const SHOP_ITEMS = [
+    { id: "ammo", name: "Ammo Pack (+15)", cost: 15, add: { ammo: 15 } },
+    { id: "trap", name: "Spike Trap (+2)", cost: 20, add: { trap: 2 } },
+    { id: "flare", name: "Decoy Flare (+2)", cost: 20, add: { flare: 2 } },
+    { id: "bundle_escape", name: "Escape Bundle", cost: 40, add: { ammo: 20, trap: 2, flare: 3 } },
+    { id: "bundle_at", name: "Anti-Tank Kit", cost: 55, add: { ammo: 35, trap: 5 } }
+  ];
+  const COSMETICS = [
+    { id: "shirt_blue", slot: "shirt", name: "Classic Blue Shirt", color: "#2d6cb5", cost: 0 },
+    { id: "shirt_olive", slot: "shirt", name: "Field Olive Jacket", color: "#4e6340", cost: 25 },
+    { id: "shirt_crimson", slot: "shirt", name: "Crimson Coat", color: "#8c2633", cost: 30 },
+    { id: "scarf_red", slot: "scarf", name: "Classic Red Scarf", color: "#c93838", cost: 0 },
+    { id: "scarf_amber", slot: "scarf", name: "Hazard Gold Scarf", color: "#e6a229", cost: 20 },
+    { id: "car_steel", slot: "carColor", name: "Steel Sedan Paint", color: "#4c6a88", cost: 0 },
+    { id: "car_gold", slot: "carColor", name: "Sunburst Car Paint", color: "#d4942a", cost: 35 }
+  ];
+
+  function hashPw(pw, salt) {
+    let h = 2166136261 >>> 0;
+    const s = salt + ":" + pw;
+    for (let i = 0; i < s.length; i++) {
+      h ^= s.charCodeAt(i);
+      h = Math.imul(h, 16777619) >>> 0;
+    }
+    return h.toString(16).padStart(8, "0");
+  }
+
+  function loadDB() {
+    try {
+      const raw = JSON.parse(localStorage.getItem(STORE_KEY) || "null");
+      if (raw && raw.users) return raw;
+    } catch {}
+    const adminSalt = "adm91";
+    return {
+      currentUser: null,
+      users: {
+        Admin: {
+          salt: adminSalt,
+          hash: hashPw("BrownieBlaster", adminSalt),
+          isAdmin: true,
+          banned: false,
+          warnings: [],
+          coins: 120,
+          best: 0,
+          inv: { ammo: 15, trap: 2, flare: 2 },
+          owned: ["shirt_blue", "scarf_red", "car_steel"],
+          equip: { shirt: "shirt_blue", scarf: "scarf_red", carColor: "car_steel" }
+        }
+      }
+    };
+  }
+
+  let db = loadDB();
+  function saveDB() {
+    try { localStorage.setItem(STORE_KEY, JSON.stringify(db)); } catch {}
+  }
+  function activeUser() {
+    return db.currentUser && db.users[db.currentUser] ? db.users[db.currentUser] : null;
+  }
+
+  const state = {
+    tab: "play",
+    device: "keyboard",
+    mode: "runaway",
+    partyRole: "runner",
+    phase: "menu",
+    cutStep: 0,
+    score: 0,
+    sessionCoins: 0,
+    time: 0,
+    lastT: 0,
+    joyX: 0,
+    joyY: 0,
+    keys: {},
+    camX: 0,
+    camY: 0,
+    chunks: new Map(),
+    cars: [],
+    bullets: [],
+    traps: [],
+    flares: [],
+    npcs: [],
+    airport: null,
+    holdZone: { x: 0, y: 0, r: 900, timer: 45 },
+    player: { x: 0, y: 0, vx: 0, vy: 0, angle: 0, dash: 0, hp: 100, car: null, inv: { ammo: 10, trap: 1, flare: 1 } },
+    tank: { x: -240, y: 0, angle: 0, turret: 0, hp: 700, maxHp: 700, refuelTimer: 30, refuelLeft: 0, fireCd: 0 }
+  };
+
+  function hash2(cx, cy) {
+    let n = Math.imul(cx, 374761393) + Math.imul(cy, 668265263);
+    n = (n ^ (n >>> 13)) >>> 0;
+    return Math.imul(n, 1274126177) >>> 0;
+  }
+
+  function getChunk(cx, cy) {
+    const key = cx + "," + cy;
+    const hit = state.chunks.get(key);
+    if (hit) return hit;
+    const clusterX = Math.floor(cx / 3);
+    const clusterY = Math.floor(cy / 3);
+    const biome = BIOMES[hash2(clusterX, clusterY) % BIOMES.length];
+    const seed = hash2(cx, cy);
+    const buildings = [];
+    const coins = [];
+    const wx = cx * CHUNK_SIZE;
+    const wy = cy * CHUNK_SIZE;
+    if (biome.id !== "ocean") {
+      const count = biome.id === "city" ? 3 : biome.id === "town" ? 2 : 1;
+      for (let i = 0; i < count; i++) {
+        const bx = wx + 50 + ((seed >> (i * 5)) % 260);
+        const by = wy + 50 + ((seed >> (i * 5 + 3)) % 260);
+        buildings.push({ x: bx, y: by, w: 96, h: 74, alive: true });
+        coins.push({ x: bx + 48, y: by + 37, taken: false });
+      }
+      coins.push({ x: wx + CHUNK_SIZE * 0.5, y: wy + 120 + (seed % 240), taken: false });
+      if (seed % 3 === 0) {
+        const carColor = (activeUser() && COSMETICS.find(c => c.id === activeUser().equip.carColor)?.color) || "#4c6a88";
+        state.cars.push({
+          id: key + "_c",
+          x: wx + 256,
+          y: wy + 256,
+          vx: 0,
+          vy: 0,
+          angle: 0,
+          fuel: 100,
+          isFuelTruck: seed % 6 === 0,
+          color: seed % 6 === 0 ? "#c94c2e" : carColor,
+          alive: true,
+          occupied: false
+        });
+      }
+      if (state.npcs.length < 18 && seed % 2 === 0) {
+        state.npcs.push({ x: wx + 200, y: wy + 200, vx: 0, vy: 0 });
+      }
+    }
+    const chunk = { cx, cy, biome, buildings, coins };
+    state.chunks.set(key, chunk);
+    if (state.chunks.size > 48) {
+      const oldest = state.chunks.keys().next().value;
+      state.chunks.delete(oldest);
+    }
+    return chunk;
+  }
+
+  function startMatch() {
+    const u = activeUser();
+    state.chunks.clear();
+    state.cars = [];
+    state.bullets = [];
+    state.traps = [];
+    state.flares = [];
+    state.npcs = [];
+    state.score = 0;
+    state.sessionCoins = 0;
+    state.time = 0;
+    state.player = {
+      x: 0, y: 0, vx: 0, vy: 0, angle: 0, dash: 0, hp: 100, car: null,
+      inv: u ? { ammo: u.inv.ammo || 0, trap: u.inv.trap || 0, flare: u.inv.flare || 0 } : { ammo: 10, trap: 1, flare: 1 }
+    };
+    state.tank = { x: -250, y: 0, angle: 0, turret: 0, hp: 700, maxHp: 700, refuelTimer: 30, refuelLeft: 0, fireCd: 0 };
+    if (state.mode === "airport") {
+      const ang = Math.random() * Math.PI * 2;
+      const dist = 62 * CHUNK_SIZE;
+      state.airport = { x: Math.cos(ang) * dist, y: Math.sin(ang) * dist };
+    } else {
+      state.airport = null;
+    }
+    state.holdZone = { x: 0, y: 0, r: 900, timer: 45 };
+    document.getElementById("menu").classList.add("hidden");
+    state.phase = "cutscene";
+    state.cutStep = 0;
+    showCutscene();
+  }
+
+  function showCutscene() {
+    const box = document.getElementById("cutsceneBox");
+    box.classList.remove("hidden");
+    if (state.cutStep === 0) {
+      document.getElementById("cutSpeaker").textContent = "Fit Old Woman (Blue Eyes) -> Maroon Panzer II";
+      document.getElementById("cutLine").textContent = '"Get back here Brownie!"';
+    } else {
+      document.getElementById("cutSpeaker").textContent = "Brownie";
+      document.getElementById("cutLine").textContent = '"Oh no!"';
+    }
+  }
+
+  document.getElementById("cutNext").onclick = () => {
+    if (state.cutStep === 0) {
+      state.cutStep = 1;
+      showCutscene();
+    } else {
+      document.getElementById("cutsceneBox").classList.add("hidden");
+      state.phase = "play";
+      document.getElementById("hud").classList.remove("hidden");
+      document.getElementById("touchUI").classList.toggle("hidden", state.device !== "touch");
+      renderInv();
+    }
+  };
+
+  function finishMatch(msg) {
+    state.phase = "menu";
+    document.getElementById("hud").classList.add("hidden");
+    document.getElementById("touchUI").classList.add("hidden");
+    const u = activeUser();
+    if (u) {
+      u.coins += state.sessionCoins;
+      if (state.score > u.best) u.best = Math.floor(state.score);
+      u.inv = { ...state.player.inv };
+      saveDB();
+    }
+    document.getElementById("menu").classList.remove("hidden");
+    renderMenu(msg);
+  }
+
+  function useShoot() {
+    if (state.phase !== "play") return;
+    if (state.partyRole === "tank") {
+      if (state.tank.fireCd <= 0) {
+        state.tank.fireCd = 0.65;
+        state.bullets.push({
+          fromTank: true, x: state.tank.x, y: state.tank.y,
+          vx: Math.cos(state.tank.turret) * 440, vy: Math.sin(state.tank.turret) * 440, life: 1.5
+        });
+      }
+      return;
+    }
+    if (state.player.inv.ammo > 0) {
+      state.player.inv.ammo--;
+      state.bullets.push({
+        fromTank: false, x: state.player.x, y: state.player.y,
+        vx: Math.cos(state.player.angle) * 520, vy: Math.sin(state.player.angle) * 520, life: 1.1
+      });
+      renderInv();
+    }
+  }
+
+  function useDash() {
+    if (state.phase !== "play") return;
+    if (state.player.car) return;
+    state.player.dash = 0.25;
+  }
+
+  function toggleCar() {
+    if (state.phase !== "play" || state.partyRole === "tank") return;
+    if (state.player.car) {
+      state.player.car.occupied = false;
+      state.player.x = state.player.car.x + 38;
+      state.player.y = state.player.car.y;
+      state.player.car = null;
+    } else {
+      for (const c of state.cars) {
+        if (c.alive && Math.hypot(c.x - state.player.x, c.y - state.player.y) < 58) {
+          c.occupied = true;
+          state.player.car = c;
+          break;
+        }
+      }
+    }
+    document.getElementById("tExitCar").classList.toggle("hidden", !state.player.car);
+  }
+
+  function renderInv() {
+    const bar = document.getElementById("invBar");
+    bar.innerHTML = "";
+    const entries = [
+      ["ammo", "AMMO"],
+      ["trap", "TRAP"],
+      ["flare", "FLARE"]
+    ];
+    for (const [k, label] of entries) {
+      const qty = state.player.inv[k] || 0;
+      if (qty <= 0) continue;
+      const b = document.createElement("button");
+      b.className = "btn";
+      b.textContent = label + " x" + qty;
+      b.onclick = () => {
+        if (k === "trap" && state.player.inv.trap > 0) {
+          state.player.inv.trap--;
+          state.traps.push({ x: state.player.x, y: state.player.y });
+          renderInv();
+        } else if (k === "flare" && state.player.inv.flare > 0) {
+          state.player.inv.flare--;
+          state.flares.push({ x: state.player.x, y: state.player.y, life: 6 });
+          renderInv();
+        } else if (k === "ammo") {
+          useShoot();
+        }
+      };
+      bar.appendChild(b);
+    }
+    if (!state.player.car && state.partyRole === "runner") {
+      const near = state.cars.some(c => c.alive && Math.hypot(c.x - state.player.x, c.y - state.player.y) < 58);
+      if (near) {
+        const eb = document.createElement("button");
+        eb.className = "btn amber";
+        eb.textContent = "ENTER CAR (E)";
+        eb.onclick = toggleCar;
+        bar.appendChild(eb);
+      }
+    }
+  }
+
+  window.addEventListener("keydown", e => {
+    const k = e.key.toLowerCase();
+    state.keys[k] = true;
+    if (k === " ") useShoot();
+    if (k === "shift") useDash();
+    if (k === "e") toggleCar();
+  });
+  window.addEventListener("keyup", e => { state.keys[e.key.toLowerCase()] = false; });
+
+  const joyBase = document.getElementById("joyBase");
+  const joyKnob = document.getElementById("joyKnob");
+  let joyId = null;
+  function updateJoy(cx, cy) {
+    const r = joyBase.getBoundingClientRect();
+    const dx = cx - (r.left + r.width / 2);
+    const dy = cy - (r.top + r.height / 2);
+    const d = Math.hypot(dx, dy);
+    const max = 38;
+    const clamped = Math.min(d, max);
+    const ang = Math.atan2(dy, dx);
+    state.joyX = d > 4 ? (Math.cos(ang) * clamped) / max : 0;
+    state.joyY = d > 4 ? (Math.sin(ang) * clamped) / max : 0;
+    joyKnob.style.left = (34 + state.joyX * max) + "px";
+    joyKnob.style.top = (34 + state.joyY * max) + "px";
+  }
+  joyBase.addEventListener("pointerdown", e => { joyId = e.pointerId; updateJoy(e.clientX, e.clientY); });
+  window.addEventListener("pointermove", e => { if (e.pointerId === joyId) updateJoy(e.clientX, e.clientY); });
+  window.addEventListener("pointerup", e => {
+    if (e.pointerId === joyId) {
+      joyId = null; state.joyX = 0; state.joyY = 0;
+      joyKnob.style.left = "34px"; joyKnob.style.top = "34px";
+    }
+  });
+  document.getElementById("tShoot").onclick = useShoot;
+  document.getElementById("tDash").onclick = useDash;
+  document.getElementById("tExitCar").onclick = toggleCar;
+
+  function step(dt) {
+    if (state.phase !== "play") return;
+    state.time += dt;
+    let ix = state.joyX;
+    let iy = state.joyY;
+    if (state.keys.w || state.keys.arrowup) iy -= 1;
+    if (state.keys.s || state.keys.arrowdown) iy += 1;
+    if (state.keys.a || state.keys.arrowleft) ix -= 1;
+    if (state.keys.d || state.keys.arrowright) ix += 1;
+    const mag = Math.hypot(ix, iy);
+    if (mag > 1) { ix /= mag; iy /= mag; }
+
+    const soloTank = state.partyRole === "tank";
+    if (soloTank) {
+      const spd = 205;
+      state.tank.x += ix * spd * dt;
+      state.tank.y += iy * spd * dt;
+      if (mag > 0.1) {
+        state.tank.angle = Math.atan2(iy, ix);
+        state.tank.turret = state.tank.angle;
+      }
+      const dx = state.player.x - state.tank.x;
+      const dy = state.player.y - state.tank.y;
+      const d = Math.hypot(dx, dy) || 1;
+      state.player.x += (dx / d) * 195 * dt;
+      state.player.y += (dy / d) * 195 * dt;
+      state.camX = state.tank.x;
+      state.camY = state.tank.y;
+    } else {
+      if (state.player.car) {
+        const c = state.player.car;
+        if (c.fuel > 0 && mag > 0.08) {
+          c.fuel = Math.max(0, c.fuel - dt * 4.5);
+          c.vx += ix * 520 * dt;
+          c.vy += iy * 520 * dt;
+          c.angle = Math.atan2(c.vy, c.vx);
+        }
+        c.vx *= Math.pow(0.08, dt);
+        c.vy *= Math.pow(0.08, dt);
+        c.x += c.vx * dt;
+        c.y += c.vy * dt;
+        state.player.x = c.x;
+        state.player.y = c.y;
+        state.player.angle = c.angle;
+      } else {
+        const mult = state.player.dash > 0 ? 1.65 : 1;
+        state.player.dash = Math.max(0, state.player.dash - dt);
+        const speed = 235 * mult;
+        state.player.vx = ix * speed;
+        state.player.vy = iy * speed;
+        const nx = state.player.x + state.player.vx * dt;
+        const ny = state.player.y + state.player.vy * dt;
+        const ch = getChunk(Math.floor(nx / CHUNK_SIZE), Math.floor(ny / CHUNK_SIZE));
+        if (ch.biome.id !== "ocean") {
+          state.player.x = nx;
+          state.player.y = ny;
+        }
+        if (mag > 0.1) state.player.angle = Math.atan2(iy, ix);
+      }
+
+      if (state.tank.refuelLeft > 0) {
+        state.tank.refuelLeft -= dt;
+      } else {
+        state.tank.refuelTimer -= dt;
+        if (state.tank.refuelTimer <= 0) {
+          state.tank.refuelTimer = 30;
+          state.tank.refuelLeft = 4.5;
+        }
+        const target = state.flares[0] || state.player;
+        const dx = target.x - state.tank.x;
+        const dy = target.y - state.tank.y;
+        const d = Math.hypot(dx, dy) || 1;
+        state.tank.angle = Math.atan2(dy, dx);
+        state.tank.turret = state.tank.angle;
+        state.tank.x += (dx / d) * 198 * dt;
+        state.tank.y += (dy / d) * 198 * dt;
+      }
+      state.camX = state.player.x;
+      state.camY = state.player.y;
+    }
+
+    state.tank.fireCd = Math.max(0, state.tank.fireCd - dt);
+    state.score += dt * 10;
+
+    const pcx = Math.floor(state.camX / CHUNK_SIZE);
+    const pcy = Math.floor(state.camY / CHUNK_SIZE);
+    for (let dx = -1; dx <= 1; dx++) {
+      for (let dy = -1; dy <= 1; dy++) {
+        const ch = getChunk(pcx + dx, pcy + dy);
+        for (const b of ch.buildings) {
+          if (b.alive && Math.abs(state.tank.x - (b.x + b.w / 2)) < b.w * 0.6 && Math.abs(state.tank.y - (b.y + b.h / 2)) < b.h * 0.6) {
+            b.alive = false;
+            state.score += 15;
+          }
+        }
+        for (const coin of ch.coins) {
+          if (!coin.taken && Math.hypot(state.player.x - coin.x, state.player.y - coin.y) < 28) {
+            coin.taken = true;
+            state.sessionCoins += 1;
+            state.score += 10;
+          }
+        }
+      }
+    }
+
+    for (let i = state.flares.length - 1; i >= 0; i--) {
+      state.flares[i].life -= dt;
+      if (state.flares[i].life <= 0) state.flares.splice(i, 1);
+    }
+
+    for (let i = state.traps.length - 1; i >= 0; i--) {
+      const t = state.traps[i];
+      if (Math.hypot(t.x - state.tank.x, t.y - state.tank.y) < 36) {
+        state.tank.hp -= 95;
+        state.score += 40;
+        state.traps.splice(i, 1);
+      }
+    }
+
+    for (let i = state.bullets.length - 1; i >= 0; i--) {
+      const b = state.bullets[i];
+      b.x += b.vx * dt;
+      b.y += b.vy * dt;
+      b.life -= dt;
+      if (!b.fromTank && Math.hypot(b.x - state.tank.x, b.y - state.tank.y) < 32) {
+        b.life = 0;
+        state.tank.hp -= 12;
+      }
+      for (const c of state.cars) {
+        if (c.alive && c.isFuelTruck && Math.hypot(b.x - c.x, b.y - c.y) < 34) {
+          c.alive = false;
+          b.life = 0;
+          if (Math.hypot(c.x - state.tank.x, c.y - state.tank.y) < 170) {
+            state.tank.hp -= 180;
+            state.score += 90;
+          }
+        }
+      }
+      if (b.life <= 0) state.bullets.splice(i, 1);
+    }
+
+    if (Math.hypot(state.player.x - state.tank.x, state.player.y - state.tank.y) < 34) {
+      finishMatch(soloTank ? "You caught Brownie!" : "The Maroon Panzer II caught you!");
+      return;
+    }
+    if (state.tank.hp <= 0) {
+      state.score += 250;
+      finishMatch("Panzer II disabled! +250 pts");
+      return;
+    }
+    if (state.airport && Math.hypot(state.player.x - state.airport.x, state.player.y - state.airport.y) < 90) {
+      state.score += 400;
+      finishMatch("Reached the airport runway! +400 pts");
+      return;
+    }
+    if (state.mode === "holdout") {
+      state.holdZone.r = Math.max(180, state.holdZone.r - dt * 14);
+      state.holdZone.timer -= dt;
+      if (state.holdZone.timer <= 0) {
+        state.score += 350;
+        finishMatch("Rescue helicopter arrived! +350 pts");
+        return;
+      }
+    }
+
+    document.getElementById("hudRole").textContent = soloTank ? "PANZER II DRIVER" : "BROWNIE (RUNNER)";
+    document.getElementById("hudStats").textContent = "PTS " + Math.floor(state.score) + " | COINS " + state.sessionCoins;
+    document.getElementById("hudMode").textContent =
+      state.mode === "airport" && state.airport
+        ? "AIRPORT " + Math.round(Math.hypot(state.airport.x - state.player.x, state.airport.y - state.player.y) / CHUNK_SIZE) + " CHUNKS"
+        : state.mode === "holdout"
+          ? "RESCUE IN " + Math.ceil(state.holdZone.timer) + "s"
+          : state.tank.refuelLeft > 0 ? "TANK REFUELING" : "RUN AWAY";
+    document.getElementById("tankHpBar").style.width = Math.max(0, (state.tank.hp / state.tank.maxHp) * 100) + "%";
+    const fw = document.getElementById("hudFuelWrap");
+    fw.classList.toggle("hidden", !state.player.car);
+    if (state.player.car) {
+      document.getElementById("carFuelBar").style.width = state.player.car.fuel + "%";
+    }
+  }
+
+  const canvas = document.getElementById("game");
+  const ctx = canvas.getContext("2d", { alpha: false });
+  function resize() {
+    canvas.width = window.innerWidth;
+    canvas.height = window.innerHeight;
+  }
+  window.addEventListener("resize", resize);
+  resize();
+
+  function draw() {
+    const w = canvas.width;
+    const h = canvas.height;
+    ctx.fillStyle = "#2b3036";
+    ctx.fillRect(0, 0, w, h);
+
+    ctx.save();
+    ctx.translate(w / 2 - state.camX, h / 2 - state.camY);
+
+    const pcx = Math.floor(state.camX / CHUNK_SIZE);
+    const pcy = Math.floor(state.camY / CHUNK_SIZE);
+    const u = activeUser();
+    const shirt = (u && COSMETICS.find(c => c.id === u.equip.shirt)?.color) || "#2d6cb5";
+    const scarf = (u && COSMETICS.find(c => c.id === u.equip.scarf)?.color) || "#c93838";
+
+    for (let dx = -1; dx <= 1; dx++) {
+      for (let dy = -1; dy <= 1; dy++) {
+        const ch = getChunk(pcx + dx, pcy + dy);
+        const x = ch.cx * CHUNK_SIZE;
+        const y = ch.cy * CHUNK_SIZE;
+        ctx.fillStyle = ch.biome.ground;
+        ctx.fillRect(x, y, CHUNK_SIZE, CHUNK_SIZE);
+        ctx.fillStyle = ch.biome.road;
+        ctx.fillRect(x + CHUNK_SIZE * 0.44, y, 60, CHUNK_SIZE);
+
+        for (const b of ch.buildings) {
+          if (!b.alive) continue;
+          const inside = state.player.x > b.x && state.player.x < b.x + b.w && state.player.y > b.y && state.player.y < b.y + b.h;
+          ctx.fillStyle = "#c9bfa8";
+          ctx.fillRect(b.x, b.y, b.w, b.h);
+          ctx.fillStyle = "#2b2b2b";
+          ctx.fillRect(b.x + 36, b.y + b.h - 6, 24, 6);
+          ctx.fillRect(b.x + 36, b.y, 24, 6);
+          if (!inside) {
+            ctx.fillStyle = "#6c4839";
+            ctx.fillRect(b.x - 3, b.y - 3, b.w + 6, b.h + 6);
+          }
+        }
+        for (const coin of ch.coins) {
+          if (coin.taken) continue;
+          ctx.fillStyle = "#f2c138";
+          ctx.beginPath();
+          ctx.arc(coin.x, coin.y, 7, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+    }
+
+    if (state.airport) {
+      ctx.fillStyle = "#3a3f46";
+      ctx.fillRect(state.airport.x - 140, state.airport.y - 45, 280, 90);
+      ctx.fillStyle = "#e6a229";
+      ctx.fillRect(state.airport.x - 110, state.airport.y - 3, 220, 6);
+    }
+
+    if (state.mode === "holdout") {
+      ctx.strokeStyle = "#e6a229";
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.arc(state.holdZone.x, state.holdZone.y, state.holdZone.r, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+
+    for (const c of state.cars) {
+      if (!c.alive) continue;
+      ctx.save();
+      ctx.translate(c.x, c.y);
+      ctx.rotate(c.angle);
+      ctx.fillStyle = c.color;
+      ctx.fillRect(-24, -13, c.isFuelTruck ? 56 : 48, 26);
+      ctx.fillStyle = "#98c3e0";
+      ctx.fillRect(4, -9, 10, 18);
+      ctx.restore();
+    }
+
+    for (const t of state.traps) {
+      ctx.fillStyle = "#d9d9d9";
+      ctx.fillRect(t.x - 9, t.y - 9, 18, 18);
+    }
+    for (const f of state.flares) {
+      ctx.fillStyle = "#ff5c33";
+      ctx.beginPath();
+      ctx.arc(f.x, f.y, 8, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    for (const b of state.bullets) {
+      ctx.fillStyle = b.fromTank ? "#ff9f2e" : "#fff1a8";
+      ctx.fillRect(b.x - 3, b.y - 3, 6, 6);
+    }
+
+    if (!state.player.car) {
+      ctx.save();
+      ctx.translate(state.player.x, state.player.y);
+      ctx.rotate(state.player.angle);
+      ctx.fillStyle = shirt;
+      ctx.fillRect(-10, -10, 20, 20);
+      ctx.fillStyle = scarf;
+      ctx.fillRect(-16, -4, 14, 8);
+      ctx.fillStyle = "#f2cfb3";
+      ctx.beginPath();
+      ctx.arc(2, 0, 8, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#5c3b24";
+      ctx.beginPath();
+      ctx.arc(-1, 0, 7, Math.PI * 0.5, Math.PI * 1.5);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    ctx.save();
+    ctx.translate(state.tank.x, state.tank.y);
+    ctx.rotate(state.tank.angle);
+    ctx.fillStyle = "#1c1e22";
+    ctx.fillRect(-29, -22, 58, 9);
+    ctx.fillRect(-29, 13, 58, 9);
+    ctx.fillStyle = "#6e1d27";
+    ctx.fillRect(-26, -15, 52, 30);
+    ctx.fillStyle = "#8a2532";
+    ctx.fillRect(-11, -10, 22, 20);
+    ctx.fillRect(8, -3, 28, 6);
+    ctx.restore();
+
+    ctx.restore();
+  }
+
+  function loop(now) {
+    const dt = Math.min(0.05, (now - (state.lastT || now)) / 1000);
+    state.lastT = now;
+    step(dt);
+    draw();
+    requestAnimationFrame(loop);
+  }
+  requestAnimationFrame(loop);
+
+  function renderMenu(notice) {
+    const u = activeUser();
+    document.getElementById("acctBadge").textContent = u ? db.currentUser + " (" + u.coins + "c)" : "GUEST";
+    document.getElementById("adminTabBtn").classList.toggle("hidden", !(u && u.isAdmin));
+    document.querySelectorAll("#menuTabs .btn").forEach(b => {
+      b.classList.toggle("active", b.dataset.tab === state.tab);
+      b.onclick = () => { state.tab = b.dataset.tab; renderMenu(); };
+    });
+
+    const el = document.getElementById("tabContent");
+    el.innerHTML = "";
+    if (notice) {
+      const n = document.createElement("div");
+      n.className = "warn-banner";
+      n.textContent = notice;
+      el.appendChild(n);
+    }
+    if (u && u.warnings && u.warnings.length) {
+      const w = document.createElement("div");
+      w.className = "warn-banner";
+      w.textContent = "Admin warning: " + u.warnings[u.warnings.length - 1];
+      el.appendChild(w);
+    }
+
+    if (state.tab === "play") {
+      el.innerHTML += `
+        <div class="card">
+          <div class="muted">CONTROLS</div>
+          <div class="row" style="margin-top:6px">
+            <button class="btn ${state.device === "keyboard" ? "active" : ""}" id="devKb">Keyboard</button>
+            <button class="btn ${state.device === "touch" ? "active" : ""}" id="devTouch">Touchscreen + Joystick</button>
+          </div>
+        </div>
+        <div class="card">
+          <div class="muted">GAME MODE</div>
+          <div class="row" style="margin-top:6px">
+            <button class="btn ${state.mode === "runaway" ? "active" : ""}" id="mRun">Run Away</button>
+            <button class="btn ${state.mode === "airport" ? "active" : ""}" id="mAir">Race to Airport (60+ Chunks)</button>
+            <button class="btn ${state.mode === "holdout" ? "active" : ""}" id="mHold">Hold Out</button>
+          </div>
+        </div>
+        <button class="btn amber" id="startBtn" style="font-size:16px;padding:12px">START CHASE</button>
+      `;
+      document.getElementById("devKb").onclick = () => { state.device = "keyboard"; renderMenu(); };
+      document.getElementById("devTouch").onclick = () => { state.device = "touch"; renderMenu(); };
+      document.getElementById("mRun").onclick = () => { state.mode = "runaway"; renderMenu(); };
+      document.getElementById("mAir").onclick = () => { state.mode = "airport"; renderMenu(); };
+      document.getElementById("mHold").onclick = () => { state.mode = "holdout"; renderMenu(); };
+      document.getElementById("startBtn").onclick = startMatch;
+    } else if (state.tab === "party") {
+      el.innerHTML += `
+        <div class="card">
+          <div><strong>Local Party Slot</strong> (bots fill remaining slots)</div>
+          <div class="row" style="margin-top:8px">
+            <button class="btn ${state.partyRole === "runner" ? "active" : ""}" id="rRun">You: Brownie (Runner)</button>
+            <button class="btn ${state.partyRole === "tank" ? "active" : ""}" id="rTank">You: Panzer II Driver</button>
+          </div>
+        </div>
+        <button class="btn amber" id="partyStart">HOST START</button>
+      `;
+      document.getElementById("rRun").onclick = () => { state.partyRole = "runner"; renderMenu(); };
+      document.getElementById("rTank").onclick = () => { state.partyRole = "tank"; renderMenu(); };
+      document.getElementById("partyStart").onclick = startMatch;
+    } else if (state.tab === "shop") {
+      if (!u) {
+        el.innerHTML += `<div class="card">Sign in on the Account tab to save coins and buy shop items.</div>`;
+        return;
+      }
+      for (const item of SHOP_ITEMS) {
+        const c = document.createElement("div");
+        c.className = "card row";
+        c.style.justifyContent = "space-between";
+        c.innerHTML = `<span>${item.name}</span><button class="btn amber">${item.cost} COINS</button>`;
+        c.querySelector("button").onclick = () => {
+          if (u.coins < item.cost) return renderMenu("Not enough coins.");
+          u.coins -= item.cost;
+          for (const [k, v] of Object.entries(item.add)) u.inv[k] = (u.inv[k] || 0) + v;
+          saveDB();
+          renderMenu("Purchased " + item.name);
+        };
+        el.appendChild(c);
+      }
+    } else if (state.tab === "custom") {
+      for (const cos of COSMETICS) {
+        const owned = !u || u.owned.includes(cos.id);
+        const equipped = u && u.equip[cos.slot] === cos.id;
+        const c = document.createElement("div");
+        c.className = "card row";
+        c.style.justifyContent = "space-between";
+        c.innerHTML = `<span><b style="display:inline-block;width:12px;height:12px;background:${cos.color};margin-right:6px"></b>${cos.name}</span><button class="btn ${equipped ? "active" : "amber"}">${equipped ? "EQUIPPED" : owned ? "EQUIP" : cos.cost + " COINS"}</button>`;
+        c.querySelector("button").onclick = () => {
+          if (!u) return renderMenu("Sign in to save cosmetics.");
+          if (!owned) {
+            if (u.coins < cos.cost) return renderMenu("Not enough coins.");
+            u.coins -= cos.cost;
+            u.owned.push(cos.id);
+          }
+          u.equip[cos.slot] = cos.id;
+          saveDB();
+          renderMenu("Equipped " + cos.name);
+        };
+        el.appendChild(c);
+      }
+    } else if (state.tab === "account") {
+      if (u) {
+        el.innerHTML += `
+          <div class="card">Signed in as <strong>${db.currentUser}</strong> | Coins: <strong>${u.coins}</strong> | Best: <strong>${u.best}</strong></div>
+          <button class="btn primary" id="signOutBtn">SIGN OUT</button>
+        `;
+        document.getElementById("signOutBtn").onclick = () => { db.currentUser = null; saveDB(); renderMenu("Signed out."); };
+      } else {
+        el.innerHTML += `
+          <div class="card">
+            <div class="muted">Saved locally in this browser. Use a game-only password.</div>
+            <div class="grid2" style="margin-top:8px">
+              <input id="inUser" placeholder="Username" />
+              <input id="inPass" type="password" placeholder="Password" />
+            </div>
+            <div class="row" style="margin-top:8px">
+              <button class="btn primary" id="btnSignIn">Sign In</button>
+              <button class="btn amber" id="btnSignUp">Sign Up</button>
+            </div>
+          </div>
+        `;
+        document.getElementById("btnSignIn").onclick = () => {
+          const name = document.getElementById("inUser").value.trim();
+          const pw = document.getElementById("inPass").value;
+          const acct = db.users[name];
+          if (!acct || hashPw(pw, acct.salt) !== acct.hash) return renderMenu("Invalid username or password.");
+          if (acct.banned) return renderMenu("This account is banned.");
+          db.currentUser = name;
+          saveDB();
+          renderMenu("Signed in as " + name);
+        };
+        document.getElementById("btnSignUp").onclick = () => {
+          const name = document.getElementById("inUser").value.trim();
+          const pw = document.getElementById("inPass").value;
+          if (!name || pw.length < 3) return renderMenu("Enter a username and 3+ character password.");
+          if (db.users[name]) return renderMenu("Username already exists.");
+          const salt = Math.random().toString(36).slice(2, 8);
+          db.users[name] = {
+            salt, hash: hashPw(pw, salt), isAdmin: false, banned: false, warnings: [],
+            coins: 20, best: 0, inv: { ammo: 10, trap: 1, flare: 1 },
+            owned: ["shirt_blue", "scarf_red", "car_steel"],
+            equip: { shirt: "shirt_blue", scarf: "scarf_red", carColor: "car_steel" }
+          };
+          db.currentUser = name;
+          saveDB();
+          renderMenu("Account created for " + name);
+        };
+      }
+    } else if (state.tab === "board") {
+      const rows = Object.entries(db.users)
+        .filter(([, a]) => !a.banned)
+        .sort((a, b) => b[1].best - a[1].best);
+      rows.forEach(([name, a], idx) => {
+        const c = document.createElement("div");
+        c.className = "card row";
+        c.style.justifyContent = "space-between";
+        c.innerHTML = `<span>#${idx + 1} <strong>${name}</strong></span><span>${a.best} PTS</span>`;
+        el.appendChild(c);
+      });
+    } else if (state.tab === "admin" && u && u.isAdmin) {
+      for (const [name, a] of Object.entries(db.users)) {
+        if (name === "Admin") continue;
+        const c = document.createElement("div");
+        c.className = "card row";
+        c.style.justifyContent = "space-between";
+        c.innerHTML = `<span>${name} ${a.banned ? "(BANNED)" : ""}</span><span class="row"><button class="btn warnBtn">Warn</button><button class="btn primary banBtn">${a.banned ? "Unban" : "Ban"}</button></span>`;
+        c.querySelector(".warnBtn").onclick = () => {
+          a.warnings.push("Follow match rules.");
+          saveDB();
+          renderMenu("Sent warning to " + name);
+        };
+        c.querySelector(".banBtn").onclick = () => {
+          a.banned = !a.banned;
+          saveDB();
+          renderMenu((a.banned ? "Banned " : "Unbanned ") + name);
+        };
+        el.appendChild(c);
+      }
+    }
+  }
+
+  renderMenu();
+})();
+</script>
+</body>
+</html>
